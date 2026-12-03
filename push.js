@@ -13,7 +13,8 @@ async function updatePushUI(){
     btn.classList.add('hide');txt.textContent=isIOS&&!isStandalone()?'Auf dem iPhone geht die Erinnerung nur, wenn die App auf dem Home-Bildschirm liegt (siehe oben).':'Dein Browser unterstützt keine Push-Nachrichten.';return}
   let sub=null;try{const reg=await getReg();sub=await withTimeout(reg.pushManager.getSubscription(),5000,'');}catch(e){}
   btn.disabled=false;btn.classList.remove('hide');
-  if(sub&&Notification.permission==='granted'){btn.textContent='Erinnerung ist aktiv ✔︎ (Test senden)';btn.className='btn ghost';btn.onclick=()=>call('testPush',S.name,S.token).then(()=>toast('Test-Push verschickt'));txt.textContent='Du bekommst Di & Do um '+(S.st&&S.st.pushTime||'22:00')+' Uhr eine Nachricht, falls du noch nichts eingetragen hast.';
+  $('pushCard').classList.toggle('hide',!!(sub&&Notification.permission==='granted'&&!S.pushJustOn));
+  if(sub&&Notification.permission==='granted'){btn.classList.add('hide');txt.textContent='Erinnerung ist aktiv ✔︎';
     if(get('bk_sub_for')!==S.name){call('subscribe',S.name,S.token,sub.toJSON()).then(()=>store('bk_sub_for',S.name))}}
   else if(Notification.permission==='denied'){btn.textContent='Erneut prüfen';btn.className='btn ghost';btn.onclick=enablePush;txt.textContent='Benachrichtigungen sind blockiert – lange aufs App-Icon drücken → App-Info → Benachrichtigungen erlauben.'}
   else{btn.textContent='Erinnerung aktivieren';btn.className='btn';btn.onclick=enablePush;txt.textContent='Damit du nach dem Training ans Eintragen erinnert wirst.'}
@@ -37,7 +38,7 @@ async function enablePush(){
     step('Schritt 4/4: Speichern …');
     await call('subscribe',S.name,S.token,sub.toJSON()); store('bk_sub_for',S.name);
     plog('OK '+sub.endpoint.slice(0,40));
-    await updatePushUI();
+    S.pushJustOn=true; await updatePushUI(); setTimeout(()=>{S.pushJustOn=false;$('pushCard').classList.add('hide')},8000);
     txt.innerHTML='<b style="color:var(--green)">✔︎ Erinnerung ist aktiv!</b> Zum Test kommt gleich eine Nachricht.';
     toast('Erinnerung aktiv 🔔');
     call('testPush',S.name,S.token).catch(()=>{});
