@@ -410,20 +410,36 @@ async function updatePushUI(){
   const btn=$('pushBtn'),txt=$('pushTxt');
   if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
     btn.classList.add('hide');txt.textContent=isIOS&&!isStandalone()?'Auf dem iPhone geht die Erinnerung nur, wenn die App auf dem Home-Bildschirm liegt (siehe oben).':'Dein Browser unterstützt keine Push-Nachrichten.';return}
-  const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
+  let reg,sub;try{reg=await getReg();sub=await reg.pushManager.getSubscription();}catch(e){btn.classList.remove('hide');btn.onclick=enablePush;txt.textContent=e.message;return}
   if(sub&&Notification.permission==='granted'){btn.textContent='Erinnerung ist aktiv ✔︎';btn.className='btn ghost';btn.onclick=()=>call('testPush',S.name,S.token).then(()=>toast('Test-Push verschickt'));txt.textContent='Du bekommst Di & Do eine Nachricht, falls du noch nichts eingetragen hast. Tippen = Test.';
     if(get('bk_sub_for')!==S.name){call('subscribe',S.name,S.token,sub.toJSON()).then(()=>store('bk_sub_for',S.name))}}
   else if(Notification.permission==='denied'){btn.classList.add('hide');txt.textContent='Benachrichtigungen sind blockiert – bitte in den Handy-Einstellungen für diese App erlauben.'}
   else{btn.classList.remove('hide');btn.textContent='Erinnerung aktivieren';btn.className='btn';btn.onclick=enablePush;txt.textContent='Damit du nach dem Training ans Eintragen erinnert wirst.'}
 }
+function withTimeout(p,ms,msg){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))])}
+async function getReg(){
+  let reg=await navigator.serviceWorker.getRegistration();
+  if(!reg) reg=await navigator.serviceWorker.register('sw.js');
+  if(reg.active) return reg;
+  return await withTimeout(navigator.serviceWorker.ready,10000,'Hintergrund-Dienst startet nicht – App schließen und neu öffnen');
+}
 async function enablePush(){
+  const btn=$('pushBtn'),txt=$('pushTxt');
+  const fail=m=>{btn.disabled=false;btn.textContent='Erneut versuchen';txt.innerHTML='<span style="color:var(--red)">⚠️ '+esc(m)+'</span>';toast('⚠️ '+m)};
+  btn.disabled=true;btn.textContent='⏳ Wird aktiviert …';txt.textContent='Gleich fragt dein Handy, ob Benachrichtigungen erlaubt sind – bitte „Zulassen“.';
   try{
-    const p=await Notification.requestPermission(); if(p!=='granted') return toast('Ohne Erlaubnis keine Erinnerung');
-    const reg=await navigator.serviceWorker.ready;
-    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(S.st.vapid)});
+    if(!('Notification' in window)||!('PushManager' in window)) return fail(isIOS?'Auf dem iPhone zuerst zum Home-Bildschirm hinzufügen und von dort öffnen.':'Dieser Browser kann keine Push-Nachrichten. Bitte in Chrome öffnen.');
+    const p=await withTimeout(Notification.requestPermission(),30000,'Keine Antwort auf die Erlaubnis-Abfrage');
+    if(p!=='granted') return fail(p==='denied'?'Benachrichtigungen sind blockiert – in den Handy-Einstellungen für Chrome/diese App erlauben.':'Erlaubnis nicht erteilt. Falls keine Abfrage kam: Link direkt in Chrome öffnen (nicht aus WhatsApp).');
+    const reg=await getReg();
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub) sub=await withTimeout(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(S.st.vapid)}),20000,'Push-Anmeldung hängt – bitte nochmal versuchen');
     await call('subscribe',S.name,S.token,sub.toJSON()); store('bk_sub_for',S.name);
-    toast('Erinnerung aktiv 🔔'); updatePushUI();
-  }catch(e){toast('⚠️ '+(e.message||'Push nicht möglich'))}
+    btn.disabled=false; await updatePushUI();
+    txt.innerHTML='<b style="color:var(--green)">✔︎ Erinnerung ist aktiv!</b> Zum Test kommt gleich eine Nachricht.';
+    toast('Erinnerung aktiv 🔔');
+    call('testPush',S.name,S.token).catch(()=>{});
+  }catch(e){fail(e.message||'Push nicht möglich')}
 }
 
 // ---------- Start ----------
