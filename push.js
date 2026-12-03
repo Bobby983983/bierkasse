@@ -98,14 +98,22 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 // ---------- Bierwart: tatsaechlichen Betrag bestaetigen ----------
 const _origRenderAdmin=renderAdmin;
+async function confirmPay(x,amount){renderAdmin(await call('confirmPayment',S.name,S.token,x.id,true,amount));toast('Bestätigt ✅ '+x.name+' bekommt Bescheid')}
+async function rejectPay(x){if(!confirm(x.name+': '+eur(x.betrag)+' nicht erhalten? '+x.name+' bekommt Bescheid.'))return;renderAdmin(await call('confirmPayment',S.name,S.token,x.id,false));toast('Abgelehnt – '+x.name+' bekommt Bescheid')}
+function otherAmount(x){
+  openModal('<h3>'+esc(x.name)+' – anderer Betrag</h3><div class="sub" style="margin-bottom:10px">Gemeldet: '+eur(x.betrag)+'. Wie viel ist wirklich angekommen?</div><input id="oaAmt" inputmode="decimal" placeholder="Betrag €"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" id="oaOk">Bestätigen</button></div>');
+  $('oaOk').onclick=()=>{const v=$('oaAmt').value;if(!(Number(String(v).replace(',','.'))>0))return toast('Betrag eingeben');closeModal();confirmPay(x,v)};
+}
 renderAdmin=function(a){
   _origRenderAdmin(a);
-  [...$('aPend').children].forEach((d,i)=>{const x=a.pending[i]; if(!x) return; const bs=d.querySelectorAll('button'); if(bs.length<2) return;
-    bs[0].textContent='✔︎ Angekommen';
-    bs[0].onclick=async()=>{const v=prompt('Wie viel ist bei dir wirklich angekommen? (€)',String(x.betrag).replace('.',',')); if(v===null) return;
-      renderAdmin(await call('confirmPayment',S.name,S.token,x.id,true,v)); toast('Bestätigt ✅ '+x.name+' bekommt Bescheid')};
-    bs[1].onclick=async()=>{if(!confirm('Meldung von '+x.name+' ablehnen? Er bekommt Bescheid.')) return;
-      renderAdmin(await call('confirmPayment',S.name,S.token,x.id,false)); toast('Abgelehnt – '+x.name+' bekommt Bescheid')};
+  [...$('aPend').children].forEach((d,i)=>{const x=a.pending[i]; if(!x) return;
+    d.style.flexDirection='column';d.style.alignItems='stretch';
+    d.innerHTML='<div><b>'+esc(x.name)+'</b> meldet <b>'+eur(x.betrag)+'</b><div class="sub">'+dayLbl(x.date)+'</div></div>';
+    const r=document.createElement('div');r.className='row';r.style.marginTop='8px';r.style.gap='8px';
+    const b1=document.createElement('button');b1.className='btn';b1.style.padding='10px 6px';b1.style.fontSize='14px';b1.textContent='✔︎ '+eur(x.betrag)+' erhalten';b1.onclick=()=>confirmPay(x,x.betrag);
+    const b2=document.createElement('button');b2.className='btn ghost';b2.style.padding='10px 6px';b2.style.fontSize='14px';b2.textContent='Anderer Betrag';b2.onclick=()=>otherAmount(x);
+    const b3=document.createElement('button');b3.className='btn red';b3.style.padding='10px 6px';b3.style.fontSize='14px';b3.textContent='✕ Nicht erhalten';b3.onclick=()=>rejectPay(x);
+    r.append(b1,b2,b3);d.appendChild(r);
   });
 };
 if(S.token){saveAuth();setTimeout(()=>{if(S.st&&S.st.notices&&S.st.notices.length&&$('modal').classList.contains('hide'))showNotices(S.st.notices);checkPayPalReturn()},4000)}
