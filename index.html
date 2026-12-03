@@ -119,7 +119,8 @@ h3{margin:2px 0 10px;font-size:16px}
       <div class="sub" id="meKontoTxt" style="margin-top:4px"></div>
       <div class="sub" id="mePending" style="margin-top:6px;color:#ffe08a"></div>
       <div class="row" style="margin-top:14px">
-        <button class="btn" onclick="openReport()">💶 Einzahlung melden</button>
+        <button class="btn" onclick="openPayPal()">💙 Mit PayPal bezahlen</button>
+        <button class="btn ghost" onclick="openReport()">💶 Bar gezahlt</button>
       </div>
     </div>
     <div class="card" id="pushCard">
@@ -202,6 +203,7 @@ h3{margin:2px 0 10px;font-size:16px}
 <div class="load hide" id="load"><div class="spin"></div></div>
 
 <script>
+const PAYPAL = 'https://paypal.me/johnkintgen';
 const API = 'https://script.google.com/macros/s/AKfycbxdkWbSLWO4ZiHWfBcWraAl0Bs1p01cofb6r_-zDeDwTMwru9g83a2mCHMHAyWQx9K0/exec';
 let S = {name:null, token:null, admin:false, names:[], pin:'', st:null, view:'me', team:null};
 const $ = id => document.getElementById(id);
@@ -320,8 +322,20 @@ function openOther(){
 async function saveOther(){const d=$('oDate').value,n=parseInt($('oN').value,10);if(!d||!(n>=0))return toast('Datum und Anzahl angeben');
   closeModal();S.st=await call('setDay',S.name,S.token,d,n);toast('Gespeichert 🍺');renderMe()}
 function openReport(){
-  openModal('<h3>💶 Einzahlung melden</h3><div class="sub" style="margin-bottom:10px">Du hast dem Bierwart Geld gegeben (bar/PayPal)? Trag den Betrag ein – er bestätigt es dann.</div><div class="row" id="rQuick"></div><input id="rAmt" inputmode="decimal" placeholder="Anderer Betrag €" style="margin-top:10px"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" onclick="sendReport()">Melden</button></div>');
+  openModal('<h3>💶 Bar gezahlt</h3><div class="sub" style="margin-bottom:10px">Du hast John Bargeld gegeben? Trag den Betrag ein – er bestätigt es dann.</div><div class="row" id="rQuick"></div><input id="rAmt" inputmode="decimal" placeholder="Anderer Betrag €" style="margin-top:10px"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" onclick="sendReport()">Melden</button></div>');
   [10,20,30,50].forEach(a=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=a+' €';b.onclick=()=>{$('rAmt').value=a};$('rQuick').appendChild(b)});
+}
+function openPayPal(){
+  const k=S.st.me.konto, open=k<0?Math.round(-k*100)/100:0;
+  openModal('<h3>💙 Mit PayPal an John</h3><div class="sub" style="margin-bottom:10px">'+(open?'Offen: <b style="color:var(--red)">'+eur(open)+'</b>. ':'')+'Betrag wählen – PayPal öffnet sich mit dem Betrag, die Zahlung wird automatisch an John gemeldet.</div><div class="row" id="ppQuick"></div><input id="ppAmt" inputmode="decimal" placeholder="Betrag €" value="'+(open?String(open).replace('.',','):'')+'" style="margin-top:10px"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" onclick="payPal()">Weiter zu PayPal</button></div>');
+  [10,20,30,50].forEach(a=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=a+' €';b.onclick=()=>{$('ppAmt').value=a};$('ppQuick').appendChild(b)});
+}
+async function payPal(){
+  const a=Number(String($('ppAmt').value).replace(',','.'));if(!(a>0))return toast('Betrag eingeben');
+  const url=PAYPAL+'/'+a.toFixed(2)+'EUR';
+  const w=window.open(url,'_blank');if(!w)location.href=url;
+  closeModal();S.st=await call('reportPayment',S.name,S.token,String(a));renderMe();
+  toast('An John gemeldet – er hakt es nach Eingang ab ✅');
 }
 async function sendReport(){const a=$('rAmt').value;if(!a)return;closeModal();S.st=await call('reportPayment',S.name,S.token,a);toast('Gemeldet – Bierwart bestätigt');renderMe()}
 
