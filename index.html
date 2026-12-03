@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bierkasse">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Bierkasse Erste Herren</title>
+<style>
+:root{--bg:#0f1115;--card:#1a1d24;--card2:#232731;--line:#2a2e38;--txt:#f4f4f5;--mut:#9aa0ab;--gold:#f5b301;--gold2:#ffcf40;--red:#ff5a5f;--green:#34c77b;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;padding:env(safe-area-inset-top) 0 calc(90px + env(safe-area-inset-bottom))}
+.wrap{max-width:480px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.logo img{width:40px;height:40px;border-radius:12px}
+.sub{color:var(--mut);font-size:13px;font-weight:500}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.hero{background:linear-gradient(145deg,#2a2412,#1a1d24 60%);border:1px solid #3a3115}
+.big{font-size:48px;font-weight:800;line-height:1.05;letter-spacing:-1px}
+.mid{font-size:26px;font-weight:800}
+.row{display:flex;gap:12px}.row>*{flex:1}
+.lbl{color:var(--mut);font-size:13px;margin-bottom:6px}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.btn{border:0;border-radius:14px;font-weight:800;cursor:pointer;color:#1a1400;background:linear-gradient(135deg,var(--gold2),var(--gold));font-size:16px;padding:14px;width:100%;transition:transform .08s;font-family:inherit}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:var(--card2);color:var(--txt);font-weight:600}
+.btn.small{width:auto;padding:8px 12px;font-size:13px}
+.btn.red{background:#3a1d20;color:var(--red)}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.nums button{font-size:30px;padding:20px 0}
+.list .it{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);gap:10px}
+.list .it:last-child{border-bottom:0}
+.pill{background:var(--card2);border-radius:99px;padding:5px 11px;font-size:14px;font-weight:700;white-space:nowrap}
+input,select{width:100%;background:var(--card2);color:var(--txt);border:1px solid #333845;border-radius:12px;padding:13px;font-size:16px;outline:none;font-family:inherit}
+input:focus,select:focus{border-color:var(--gold)}
+.pin{display:flex;gap:10px;justify-content:center;margin:16px 0}
+.pin span{width:52px;height:60px;border-radius:14px;background:var(--card2);display:grid;place-items:center;font-size:26px;font-weight:800;border:1px solid #333845}
+.pin span.f{border-color:var(--gold)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pad button{background:var(--card2);color:var(--txt);border:0;border-radius:16px;font-size:24px;font-weight:700;padding:15px 0;font-family:inherit}
+.pad button:active{background:#30364a}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(20,22,28,.97);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid #262a33;padding-bottom:env(safe-area-inset-bottom)}
+nav .in{display:flex;max-width:480px;margin:0 auto}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 0 12px;font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:inherit}
+nav button b{font-size:22px}
+nav button.on{color:var(--gold)}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-120px);background:var(--card2);padding:12px 18px;border-radius:14px;font-weight:700;transition:transform .25s;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:90%;text-align:center}
+.toast.show{transform:translate(-50%,0)}
+.err{color:var(--red);text-align:center;min-height:20px;font-weight:600;margin-top:8px}
+.hide{display:none!important}
+.load{position:fixed;inset:0;background:rgba(15,17,21,.55);display:grid;place-items:center;z-index:15}
+.spin{width:38px;height:38px;border:4px solid #333;border-top-color:var(--gold);border-radius:50%;animation:s .8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.tag{font-size:11px;background:var(--gold);color:#1a1400;border-radius:6px;padding:2px 6px;margin-left:6px;font-weight:800}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;z-index:12}
+.sheet{background:var(--card);width:100%;max-width:480px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+.ask{text-align:center}
+.ask .day{font-size:30px;font-weight:800;margin:6px 0 2px}
+.progress{height:6px;background:var(--card2);border-radius:9px;overflow:hidden;margin-top:12px}
+.progress i{display:block;height:100%;background:var(--gold)}
+.note{background:#232012;border:1px solid #4a3d12;color:#ffe08a;border-radius:14px;padding:12px 14px;font-size:14px;margin-bottom:14px}
+h3{margin:2px 0 10px;font-size:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kv{background:var(--card2);border-radius:12px;padding:12px}
+.kv b{display:block;font-size:20px;margin-top:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><img src="icon-192.png" alt=""><div>Bierkasse<div class="sub">Erste Herren</div></div></div>
+    <button id="logoutBtn" class="btn ghost small hide" onclick="logout()">Abmelden</button>
+  </header>
+
+  <!-- LOGIN -->
+  <section id="vLogin" class="hide">
+    <div class="card">
+      <div class="lbl">Wer bist du?</div>
+      <select id="selName" onchange="pinReset()"><option value="">Vornamen wählen …</option></select>
+      <div id="pinHint" class="sub" style="margin-top:14px;text-align:center"></div>
+      <div class="pin" id="pinDots"><span></span><span></span><span></span><span></span></div>
+      <div class="pad" id="pad"></div>
+      <div class="err" id="loginErr"></div>
+    </div>
+    <div class="card">
+      <div class="lbl">Dein Name fehlt?</div>
+      <div class="row"><input id="newName" placeholder="Vorname" style="flex:2"><button class="btn" onclick="register()">Hinzufügen</button></div>
+    </div>
+  </section>
+
+  <!-- ABFRAGE -->
+  <section id="vAsk" class="hide">
+    <div class="card hero ask">
+      <div class="sub" id="askCount"></div>
+      <div class="day" id="askDay"></div>
+      <div class="sub">Wie viele Getränke hattest du?</div>
+      <div class="nums" id="askNums"></div>
+      <button class="btn ghost" style="margin-top:10px" onclick="askMore()">Mehr als 5 …</button>
+      <div class="progress"><i id="askBar" style="width:0"></i></div>
+    </div>
+    <div class="sub" style="text-align:center">Auch „0“ bitte bestätigen – so vergisst keiner was. 🍻</div>
+  </section>
+
+  <!-- ICH -->
+  <section id="vMe" class="hide">
+    <div id="installNote" class="note hide"></div>
+    <div class="card hero">
+      <div class="sub">Hi <b id="meName" style="color:var(--txt)"></b> 👋</div>
+      <div class="lbl" style="margin-top:12px">Dein Konto</div>
+      <div class="big" id="meKonto">0 €</div>
+      <div class="sub" id="meKontoTxt" style="margin-top:4px"></div>
+      <div class="sub" id="mePending" style="margin-top:6px;color:#ffe08a"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" onclick="openReport()">💶 Einzahlung melden</button>
+      </div>
+    </div>
+    <div class="card" id="pushCard">
+      <h3>🔔 Erinnerung Di & Do um <span id="pushTime">21:30</span></h3>
+      <div class="sub" id="pushTxt" style="margin-bottom:12px"></div>
+      <button class="btn" id="pushBtn" onclick="enablePush()">Erinnerung aktivieren</button>
+    </div>
+    <div class="card list">
+      <div class="row" style="align-items:center"><h3 style="margin:0">Deine Tage</h3><button class="btn ghost small" style="flex:0" onclick="openOther()">+ Anderer Tag</button></div>
+      <div id="meHist"></div>
+    </div>
+    <div class="sub" style="text-align:center" id="meDrinks"></div>
+  </section>
+
+  <!-- TEAM -->
+  <section id="vTeam" class="hide">
+    <div class="card hero"><div class="row">
+      <div><div class="lbl">Getränke gesamt</div><div class="big" id="tDrinks">0</div></div>
+      <div><div class="lbl">Offen gesamt</div><div class="big neg" id="tOpen">0 €</div></div>
+    </div></div>
+    <div class="sub" id="adminHint" style="margin:0 4px 10px"></div>
+    <div class="card list" id="tList"></div>
+  </section>
+
+  <!-- BIERWART -->
+  <section id="vAdmin" class="hide">
+    <div class="card hero">
+      <h3>💰 Kasse</h3>
+      <div class="big" id="aStand">0 €</div>
+      <div class="sub">Kassenstand (Einzahlungen − Einkäufe)</div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="kv"><span class="sub">Einzahlungen</span><b id="aEin"></b></div>
+        <div class="kv"><span class="sub">Einkäufe</span><b id="aAus"></b></div>
+        <div class="kv"><span class="sub">Noch offen (Schulden)</span><b class="neg" id="aOffen"></b></div>
+        <div class="kv"><span class="sub">Guthaben Spieler</span><b class="pos" id="aGut"></b></div>
+      </div>
+    </div>
+    <div class="card list" id="aPendCard"><h3>💶 Gemeldete Einzahlungen</h3><div id="aPend"></div></div>
+    <div class="card">
+      <h3>➕ Einzahlung buchen</h3>
+      <select id="aPayWho"></select>
+      <div class="row" style="margin-top:10px"><input id="aPayAmt" inputmode="decimal" placeholder="Betrag €"><button class="btn" onclick="adminPay()">Buchen</button></div>
+    </div>
+    <div class="card">
+      <h3>🍺 Einkauf (Kisten)</h3>
+      <div class="row"><input id="aKisten" inputmode="numeric" placeholder="Kisten"><input id="aBetrag" inputmode="decimal" placeholder="Bezahlt €"></div>
+      <div class="row" style="margin-top:10px"><input id="aLief" placeholder="Bei wem? (z. B. Cafeteria)" style="flex:2"><input id="aFpk" inputmode="numeric" value="24" title="Flaschen pro Kiste"></div>
+      <div class="sub" style="margin:6px 2px 10px">Rechts: Flaschen pro Kiste</div>
+      <button class="btn" onclick="purchase()">Einkauf speichern</button>
+      <div class="list" id="aEinList" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <h3>📦 Bestand & Inventur</h3>
+      <div class="grid2">
+        <div class="kv"><span class="sub">Soll im Fach</span><b id="aSoll"></b></div>
+        <div class="kv"><span class="sub">Letzte Inventur</span><b id="aLastInv"></b></div>
+      </div>
+      <div class="row" style="margin-top:12px"><input id="aCount" inputmode="numeric" placeholder="Gezählte Flaschen"><button class="btn" onclick="inventory()">Inventur speichern</button></div>
+      <div class="list" id="aInvList" style="margin-top:8px"></div>
+    </div>
+    <div class="card list">
+      <h3>📅 Trainingstage (nächste 3 Wochen)</h3>
+      <div class="sub" style="margin-bottom:6px">Tippen = Training fällt aus / findet statt</div>
+      <div id="aDays"></div>
+      <div class="row" style="margin-top:12px"><input id="aExtra" type="date"><button class="btn ghost" onclick="addExtra()">Extra-Tag</button></div>
+      <div class="sub" style="margin-top:6px">Extra-Tag z. B. für Spiel oder Feier – dann wird auch da abgefragt.</div>
+    </div>
+    <div class="card"><h3>🔔 Push</h3><div class="sub" id="aPush"></div><button class="btn ghost" style="margin-top:10px" onclick="testPush()">Test-Push an mich</button></div>
+  </section>
+</div>
+
+<nav id="nav" class="hide"><div class="in">
+  <button id="nMe" class="on" onclick="show('me')"><b>🍺</b>Ich</button>
+  <button id="nTeam" onclick="show('team')"><b>👥</b>Team</button>
+  <button id="nAdmin" class="hide" onclick="show('admin')"><b>🧾</b>Bierwart</button>
+</div></nav>
+
+<div class="modal hide" id="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<div class="load hide" id="load"><div class="spin"></div></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxdkWbSLWO4ZiHWfBcWraAl0Bs1p01cofb6r_-zDeDwTMwru9g83a2mCHMHAyWQx9K0/exec';
+let S = {name:null, token:null, admin:false, names:[], pin:'', st:null, view:'me', team:null};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = x => (x>0?'':'') + (Math.round(x*100)/100).toLocaleString('de-DE',{minimumFractionDigits:0,maximumFractionDigits:2}) + ' €';
+const sgn = x => (x>0?'+':'') + eur(x);
+const WD = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+const dayLbl = (d, long) => { const x = new Date(d+'T12:00:00'); return (long?WD[x.getDay()]:WD[x.getDay()].slice(0,2)) + ', ' + x.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}); };
+function store(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function get(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+let busy=0;function loading(on){busy+=on?1:-1;$('load').classList.toggle('hide',busy<=0)}
+async function call(fn,...args){
+  loading(true);
+  try{
+    const r = await fetch(API,{method:'POST',body:JSON.stringify({fn,args}),redirect:'follow'});
+    const j = await r.json();
+    if(!j.ok){ if(/neu anmelden/.test(j.error)) logout(); throw new Error(j.error); }
+    return j.data;
+  }catch(e){ toast('⚠️ '+(e.message||'Keine Verbindung')); throw e; }
+  finally{ loading(false); }
+}
+function vibe(){ if(navigator.vibrate) navigator.vibrate(25); }
+
+// ---------- Login ----------
+function buildPad(){
+  ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(k=>{const b=document.createElement('button');b.textContent=k;
+    if(k==='')b.style.visibility='hidden'; b.onclick=()=>pinKey(k); $('pad').appendChild(b)});
+}
+function pinReset(){S.pin='';S.pin1=null;drawPin();$('loginErr').textContent='';
+  const n=S.names.find(x=>x.name===$('selName').value);
+  $('pinHint').textContent=!n?'':(n.hasPin?'Gib deinen 4-stelligen Code ein':'Erstes Mal? Leg dir einen 4-stelligen Code fest');}
+function drawPin(){[...$('pinDots').children].forEach((s,i)=>{s.textContent=S.pin[i]?'•':'';s.classList.toggle('f',!!S.pin[i])})}
+function pinKey(k){
+  if(!$('selName').value){$('loginErr').textContent='Erst Namen wählen';return}
+  if(k==='⌫'){S.pin=S.pin.slice(0,-1);drawPin();return}
+  if(S.pin.length>=4)return; S.pin+=k; drawPin(); vibe();
+  if(S.pin.length===4) setTimeout(submitPin,120);
+}
+async function submitPin(){
+  const name=$('selName').value, n=S.names.find(x=>x.name===name);
+  if(n&&!n.hasPin&&!S.pin1){S.pin1=S.pin;S.pin='';drawPin();$('pinHint').textContent='Code zur Sicherheit nochmal eingeben';return}
+  if(n&&!n.hasPin&&S.pin1!==S.pin){S.pin1=null;S.pin='';drawPin();$('loginErr').textContent='Codes stimmen nicht überein';$('pinHint').textContent='Leg dir einen 4-stelligen Code fest';return}
+  try{
+    const r=await call('login',name,S.pin);
+    S.name=r.name;S.token=r.token;S.admin=r.admin;
+    store('bk_name',r.name);store('bk_token',r.token);
+    toast('Willkommen, '+r.name+'! 🍻'); enter();
+  }catch(e){S.pin='';drawPin();$('loginErr').textContent=e.message||'Fehler'}
+}
+function fillNames(){const sel=$('selName');sel.innerHTML='<option value="">Vornamen wählen …</option>';
+  S.names.forEach(n=>{const o=document.createElement('option');o.value=n.name;o.textContent=n.name;sel.appendChild(o)});}
+async function loadNames(){S.names=await call('names');fillNames();$('vLogin').classList.remove('hide');pinReset();}
+async function register(){const v=$('newName').value.trim();if(!v)return;
+  S.names=await call('register',v);fillNames();
+  const hit=S.names.find(n=>n.name.toLowerCase()===v.toLowerCase());if(hit)$('selName').value=hit.name;
+  $('newName').value='';pinReset();toast('Hinzugefügt – jetzt Code festlegen');}
+function logout(){store('bk_name',null);store('bk_token',null);S.name=S.token=null;S.admin=false;
+  ['vMe','vTeam','vAdmin','vAsk','nav','logoutBtn'].forEach(v=>$(v).classList.add('hide'));loadNames();}
+
+// ---------- App ----------
+async function enter(){
+  $('vLogin').classList.add('hide');$('logoutBtn').classList.remove('hide');
+  await refresh();
+}
+async function refresh(){
+  const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin;
+  $('nAdmin').classList.toggle('hide',!st.admin);
+  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); }
+}
+function showAsk(){
+  ['vMe','vTeam','vAdmin','nav'].forEach(v=>$(v).classList.add('hide'));
+  $('vAsk').classList.remove('hide');
+  const o=S.st.open; S.askTotal=S.askTotal&&S.askTotal>=o.length?S.askTotal:o.length;
+  const d=o[0];
+  $('askDay').textContent=(d===S.st.today?'Heute, ':'')+dayLbl(d,true);
+  $('askCount').textContent=o.length>1?('Noch '+o.length+' Tage offen'):'Letzte Abfrage';
+  $('askBar').style.width=Math.round(100*(S.askTotal-o.length)/S.askTotal)+'%';
+  const box=$('askNums');box.innerHTML='';
+  [0,1,2,3,4,5].forEach(n=>{const b=document.createElement('button');b.className='btn'+(n===0?' ghost':'');b.textContent=n;b.onclick=()=>answer(d,n);box.appendChild(b)});
+}
+function askMore(){const n=parseInt(prompt('Wie viele Getränke?'),10);if(n>=0)answer(S.st.open[0],n)}
+async function answer(d,n){vibe();const st=await call('setDay',S.name,S.token,d,n);S.st=st;toast(n?('+'+n+' für '+dayLbl(d)+' 🍺'):('0 für '+dayLbl(d)+' ✔︎'));
+  if(st.open.length) showAsk(); else { S.askTotal=0; $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show('me'); }}
+
+function show(v){
+  S.view=v;
+  ['me','team','admin'].forEach(x=>{$('v'+x[0].toUpperCase()+x.slice(1)).classList.toggle('hide',x!==v);$('n'+x[0].toUpperCase()+x.slice(1)).classList.toggle('on',x===v)});
+  if(v==='me')renderMe(); if(v==='team')loadTeam(); if(v==='admin')loadAdmin();
+  window.scrollTo(0,0);
+}
+function renderMe(){
+  const st=S.st; if(!st)return;
+  $('meName').textContent=S.name;
+  const k=st.me.konto; const e=$('meKonto'); e.textContent=sgn(k); e.className='big '+(k<0?'neg':k>0?'pos':'');
+  $('meKontoTxt').textContent=k<0?'Du hast '+eur(-k)+' offen – ab zum Bierwart 😉':k>0?'Guthaben – davon gehen die nächsten '+Math.floor(k/st.price)+' Getränke ab':'Alles ausgeglichen 👍';
+  $('mePending').textContent=st.pending>0?('⏳ '+eur(st.pending)+' gemeldet – wartet auf Bestätigung vom Bierwart'):'';
+  $('meDrinks').textContent='Insgesamt '+st.me.drinks+' Getränke · eingezahlt '+eur(st.me.paid);
+  $('pushTime').textContent=st.pushTime;
+  const h=$('meHist');h.innerHTML='';
+  if(!st.recent.length)h.innerHTML='<div class="sub" style="padding:8px 0">Noch nichts eingetragen.</div>';
+  st.recent.forEach(x=>{const d=document.createElement('div');d.className='it';d.style.cursor='pointer';
+    d.innerHTML='<span>'+dayLbl(x.date)+'</span><span class="pill">'+(x.n?x.n+' 🍺':'0')+' ✎</span>';
+    d.onclick=()=>openDay(x.date,x.n);h.appendChild(d)});
+  updatePushUI(); updateInstallNote();
+}
+function openModal(html){$('sheet').innerHTML=html;$('modal').classList.remove('hide')}
+function closeModal(){$('modal').classList.add('hide')}
+function openDay(date,cur){
+  openModal('<h3>'+dayLbl(date,true)+'</h3><div class="sub">Aktuell: '+cur+' – neu auswählen:</div><div class="nums" id="dNums"></div><button class="btn ghost" style="margin-top:12px" onclick="closeModal()">Abbrechen</button>');
+  [0,1,2,3,4,5,6,7,8].forEach(n=>{const b=document.createElement('button');b.className='btn'+(n===cur?'':' ghost');b.textContent=n;b.onclick=async()=>{closeModal();S.st=await call('setDay',S.name,S.token,date,n);toast('Gespeichert');renderMe()};$('dNums').appendChild(b)});
+}
+function openOther(){
+  openModal('<h3>Anderen Tag eintragen</h3><div class="sub" style="margin-bottom:10px">z. B. nach einem Spiel</div><input type="date" id="oDate" max="'+S.st.today+'" value="'+S.st.today+'"><input id="oN" inputmode="numeric" placeholder="Anzahl Getränke" style="margin-top:10px"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" onclick="saveOther()">Speichern</button></div>');
+}
+async function saveOther(){const d=$('oDate').value,n=parseInt($('oN').value,10);if(!d||!(n>=0))return toast('Datum und Anzahl angeben');
+  closeModal();S.st=await call('setDay',S.name,S.token,d,n);toast('Gespeichert 🍺');renderMe()}
+function openReport(){
+  openModal('<h3>💶 Einzahlung melden</h3><div class="sub" style="margin-bottom:10px">Du hast dem Bierwart Geld gegeben (bar/PayPal)? Trag den Betrag ein – er bestätigt es dann.</div><div class="row" id="rQuick"></div><input id="rAmt" inputmode="decimal" placeholder="Anderer Betrag €" style="margin-top:10px"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" onclick="sendReport()">Melden</button></div>');
+  [10,20,30,50].forEach(a=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=a+' €';b.onclick=()=>{$('rAmt').value=a};$('rQuick').appendChild(b)});
+}
+async function sendReport(){const a=$('rAmt').value;if(!a)return;closeModal();S.st=await call('reportPayment',S.name,S.token,a);toast('Gemeldet – Bierwart bestätigt');renderMe()}
+
+// ---------- Team ----------
+async function loadTeam(){
+  const r=await call('team',S.name,S.token);S.team=r;
+  $('tDrinks').textContent=r.total.drinks;$('tOpen').textContent=eur(r.total.open);
+  $('adminHint').textContent=S.admin?'Als Bierwart: Spieler antippen = Einzahlung buchen / Code zurücksetzen.':'';
+  const L=$('tList');L.innerHTML='';
+  r.players.forEach((p,i)=>{const d=document.createElement('div');d.className='it';
+    d.innerHTML='<span style="display:flex;align-items:center;gap:10px"><span class="sub" style="width:18px">'+(i+1)+'</span><span><b>'+esc(p.name)+'</b>'+(p.admin?'<span class="tag">Bierwart</span>':'')+'<div class="sub">'+p.drinks+' Getränke'+(p.active?'':' · noch nicht angemeldet')+'</div></span></span><span class="'+(p.konto<0?'neg':p.konto>0?'pos':'')+'" style="font-weight:800">'+sgn(p.konto)+'</span>';
+    if(S.admin){d.style.cursor='pointer';d.onclick=()=>openPlayer(p)}
+    L.appendChild(d)});
+}
+function openPlayer(p){
+  openModal('<h3>'+esc(p.name)+'</h3><div class="sub" style="margin-bottom:12px">'+p.drinks+' Getränke · eingezahlt '+eur(p.paid)+' · Konto '+sgn(p.konto)+'</div><input id="pAmt" inputmode="decimal" placeholder="Einzahlung €" value="'+(p.konto<0?String(-p.konto).replace('.',','):'')+'"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Abbrechen</button><button class="btn" id="pPay">Einzahlung buchen</button></div><button class="btn red" style="margin-top:12px;font-size:13px" id="pReset">Code zurücksetzen</button>');
+  $('pPay').onclick=async()=>{const a=$('pAmt').value;if(!a)return;closeModal();await call('pay',S.name,S.token,p.name,a);toast('Einzahlung gebucht ✅');loadTeam()};
+  $('pReset').onclick=async()=>{if(!confirm('Code von '+p.name+' zurücksetzen?'))return;closeModal();await call('resetPin',S.name,S.token,p.name);toast('Code zurückgesetzt')};
+}
+
+// ---------- Bierwart ----------
+async function loadAdmin(){
+  const [a,t]=await Promise.all([call('admin',S.name,S.token),call('team',S.name,S.token)]);
+  renderAdmin(a); S.team=t;
+  const sel=$('aPayWho');sel.innerHTML='<option value="">Spieler wählen …</option>';
+  t.players.forEach(p=>{const o=document.createElement('option');o.value=p.name;o.textContent=p.name+' ('+sgn(p.konto)+')';sel.appendChild(o)});
+}
+function renderAdmin(a){
+  const k=a.kasse;$('aStand').textContent=eur(k.stand);$('aStand').className='big '+(k.stand<0?'neg':'pos');
+  $('aEin').textContent=eur(k.einnahmen);$('aAus').textContent=eur(k.ausgaben);$('aOffen').textContent=eur(k.offen);$('aGut').textContent=eur(a.guthaben||0);
+  const P=$('aPend');P.innerHTML='';$('aPendCard').classList.toggle('hide',!a.pending.length);
+  a.pending.forEach(x=>{const d=document.createElement('div');d.className='it';
+    d.innerHTML='<span><b>'+esc(x.name)+'</b><div class="sub">'+dayLbl(x.date)+' · '+eur(x.betrag)+'</div></span>';
+    const w=document.createElement('span');w.style.display='flex';w.style.gap='8px';
+    const ok=document.createElement('button');ok.className='btn small';ok.textContent='✔︎ Erhalten';ok.onclick=async()=>{renderAdmin(await call('confirmPayment',S.name,S.token,x.id,true));toast('Bestätigt ✅')};
+    const no=document.createElement('button');no.className='btn small red';no.textContent='✕';no.onclick=async()=>{if(!confirm('Meldung löschen?'))return;renderAdmin(await call('confirmPayment',S.name,S.token,x.id,false))};
+    w.append(ok,no);d.appendChild(w);P.appendChild(d)});
+  const b=a.bestand;$('aSoll').textContent=b.soll+' Fl.';$('aLastInv').textContent=b.letzteInventur?dayLbl(b.letzteInventur.date)+': '+b.letzteInventur.count:'noch keine';
+  $('aEinList').innerHTML=a.einkauf.map(e=>'<div class="it"><span>'+dayLbl(e.date)+' · '+e.kisten+' Kisten'+(e.lief?' · '+esc(e.lief):'')+'</span><span class="pill">'+eur(e.betrag)+'</span></div>').join('');
+  $('aInvList').innerHTML=a.inventur.map(i=>'<div class="it"><span>'+dayLbl(i.date)+' · gezählt '+i.count+' (Soll '+i.soll+')</span><span class="pill '+(i.diff<0?'neg':'pos')+'">'+(i.diff>0?'+':'')+i.diff+'</span></div>').join('');
+  const D=$('aDays');D.innerHTML='';
+  a.tage.forEach(x=>{const d=document.createElement('div');d.className='it';d.style.cursor='pointer';
+    d.innerHTML='<span>'+dayLbl(x.date,true)+(x.extra?' <span class="tag">Extra</span>':'')+'</span><span class="pill '+(x.ausfall?'neg':'pos')+'">'+(x.ausfall?'fällt aus':'Training')+'</span>';
+    d.onclick=async()=>{renderAdmin(await call('toggleDay',S.name,S.token,x.date,x.extra&&!x.ausfall?'extra':'ausfall'))};D.appendChild(d)});
+  $('aPush').textContent=a.pushAbos+' Handy(s) haben die Erinnerung aktiviert.';
+}
+async function adminPay(){const w=$('aPayWho').value,a=$('aPayAmt').value;if(!w||!a)return toast('Spieler und Betrag wählen');
+  await call('pay',S.name,S.token,w,a);$('aPayAmt').value='';toast('Einzahlung gebucht ✅');loadAdmin()}
+async function purchase(){const k=$('aKisten').value,b=$('aBetrag').value;if(!k||!b)return toast('Kisten und Betrag angeben');
+  renderAdmin(await call('purchase',S.name,S.token,k,b,$('aLief').value,$('aFpk').value||24));['aKisten','aBetrag','aLief'].forEach(i=>$(i).value='');toast('Einkauf gespeichert 🍺')}
+async function inventory(){const c=$('aCount').value;if(c==='')return;const a=await call('inventory',S.name,S.token,c);renderAdmin(a);$('aCount').value='';
+  const d=a.inventur[0].diff;toast(d===0?'Passt genau 👌':d<0?(-d)+' Flaschen ohne Strich!':d+' Flaschen mehr als erwartet')}
+async function addExtra(){const d=$('aExtra').value;if(!d)return;renderAdmin(await call('toggleDay',S.name,S.token,d,'extra'));toast('Extra-Tag gespeichert')}
+async function testPush(){await call('testPush',S.name,S.token);toast('Test-Push verschickt – kommt gleich')}
+
+// ---------- Push & Installation ----------
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;updateInstallNote()});
+function updateInstallNote(){
+  const n=$('installNote');
+  if(isStandalone()){n.classList.add('hide');return}
+  n.classList.remove('hide');
+  if(isIOS) n.innerHTML='📲 <b>Als App installieren:</b> unten auf <b>Teilen</b> <span style="font-size:16px">⎋</span> tippen → <b>„Zum Home-Bildschirm“</b>. Danach die App vom Home-Bildschirm öffnen und die Erinnerung aktivieren.';
+  else if(deferredPrompt){n.innerHTML='📲 <b>Als App installieren</b> – dann hast du die Bierkasse auf dem Startbildschirm.<button class="btn" style="margin-top:10px" id="instBtn">Jetzt installieren</button>';
+    $('instBtn').onclick=async()=>{deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;updateInstallNote()}}
+  else n.innerHTML='📲 <b>Als App installieren:</b> im Browser-Menü <b>⋮</b> → <b>„App installieren“</b> bzw. <b>„Zum Startbildschirm hinzufügen“</b>.';
+}
+function b64ToU8(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';const r=atob(s);return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))}
+async function updatePushUI(){
+  const btn=$('pushBtn'),txt=$('pushTxt');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+    btn.classList.add('hide');txt.textContent=isIOS&&!isStandalone()?'Auf dem iPhone geht die Erinnerung nur, wenn die App auf dem Home-Bildschirm liegt (siehe oben).':'Dein Browser unterstützt keine Push-Nachrichten.';return}
+  const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
+  if(sub&&Notification.permission==='granted'){btn.textContent='Erinnerung ist aktiv ✔︎';btn.className='btn ghost';btn.onclick=()=>call('testPush',S.name,S.token).then(()=>toast('Test-Push verschickt'));txt.textContent='Du bekommst Di & Do eine Nachricht, falls du noch nichts eingetragen hast. Tippen = Test.';
+    if(get('bk_sub_for')!==S.name){call('subscribe',S.name,S.token,sub.toJSON()).then(()=>store('bk_sub_for',S.name))}}
+  else if(Notification.permission==='denied'){btn.classList.add('hide');txt.textContent='Benachrichtigungen sind blockiert – bitte in den Handy-Einstellungen für diese App erlauben.'}
+  else{btn.classList.remove('hide');btn.textContent='Erinnerung aktivieren';btn.className='btn';btn.onclick=enablePush;txt.textContent='Damit du nach dem Training ans Eintragen erinnert wirst.'}
+}
+async function enablePush(){
+  try{
+    const p=await Notification.requestPermission(); if(p!=='granted') return toast('Ohne Erlaubnis keine Erinnerung');
+    const reg=await navigator.serviceWorker.ready;
+    const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(S.st.vapid)});
+    await call('subscribe',S.name,S.token,sub.toJSON()); store('bk_sub_for',S.name);
+    toast('Erinnerung aktiv 🔔'); updatePushUI();
+  }catch(e){toast('⚠️ '+(e.message||'Push nicht möglich'))}
+}
+
+// ---------- Start ----------
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+buildPad();
+(function(){const n=get('bk_name'),t=get('bk_token');if(n&&t){S.name=n;S.token=t;enter().catch(()=>{})}else loadNames().catch(()=>{});})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.token)refresh().catch(()=>{})});
+</script>
+</body>
+</html>
