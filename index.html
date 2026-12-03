@@ -448,5 +448,6 @@ buildPad();
 (function(){const n=get('bk_name'),t=get('bk_token');if(n&&t){S.name=n;S.token=t;enter().catch(()=>{})}else loadNames().catch(()=>{});})();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.token)refresh().catch(()=>{})});
 </script>
+<script src="push.js?v=2"></script>
 </body>
 </html>
