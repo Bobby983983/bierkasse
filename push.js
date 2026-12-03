@@ -43,3 +43,69 @@ async function enablePush(){
     call('testPush',S.name,S.token).catch(()=>{});
   }catch(e){fail(e.message||String(e)||'Push nicht möglich')}
 }
+
+// ---------- Auth fuer Push-Texte (Service Worker liest sie) ----------
+async function saveAuth(){try{const c=await caches.open('bk-auth');await c.put('auth',new Response(JSON.stringify({name:S.name,token:S.token,api:API})))}catch(e){}}
+async function clearAuth(){try{await caches.delete('bk-auth')}catch(e){}}
+const _origLogout=logout; logout=function(){clearAuth();_origLogout()};
+
+// ---------- Start/Refresh mit Nachrichten + PayPal-Rueckfrage ----------
+async function refresh(){
+  const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin; saveAuth();
+  $('nAdmin').classList.toggle('hide',!st.admin);
+  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); }
+  if(!checkPayPalReturn() && st.notices && st.notices.length) showNotices(st.notices);
+}
+function showNotices(n){
+  openModal('<h3>📬 Neuigkeiten</h3>'+n.map(t=>'<div class="note" style="margin:8px 0">'+esc(t)+'</div>').join('')+'<button class="btn" style="margin-top:6px" onclick="closeModal()">OK</button>');
+}
+
+// ---------- PayPal: Betrag waehlen -> PayPal -> Rueckfrage ----------
+function openPayPal(){
+  const k=S.st.me.konto, open=k<0?Math.round(-k*100)/100:0;
+  openModal('<h3>💙 Mit PayPal an John</h3><div class="sub" style="margin-bottom:12px">Was willst du zahlen?</div>'
+    +(open?'<button class="btn" style="margin-bottom:10px" id="ppOpen">Meine Striche: '+eur(open)+'</button>':'')
+    +'<div class="row" id="ppQuick"></div><div class="row" style="margin-top:10px"><input id="ppAmt" inputmode="decimal" placeholder="Anderer Betrag €"><button class="btn ghost" id="ppGo">Weiter</button></div>'
+    +'<button class="btn ghost" style="margin-top:12px" onclick="closeModal()">Abbrechen</button>');
+  if(open) $('ppOpen').onclick=()=>goPayPal(open);
+  [10,20,30].forEach(a=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=a+' €';b.onclick=()=>goPayPal(a);$('ppQuick').appendChild(b)});
+  $('ppGo').onclick=()=>goPayPal($('ppAmt').value);
+}
+function goPayPal(v){
+  const a=Number(String(v).replace(',','.')); if(!(a>0)) return toast('Betrag eingeben');
+  store('bk_pp',JSON.stringify({a:a,t:Date.now()})); closeModal();
+  const url=PAYPAL+'/'+a.toFixed(2)+'EUR'; const w=window.open(url,'_blank'); if(!w) location.href=url;
+}
+function checkPayPalReturn(){
+  let pp=null; try{pp=JSON.parse(get('bk_pp')||'null')}catch(e){}
+  if(!pp||!S.st) return false;
+  if(Date.now()-pp.t>3*86400000){store('bk_pp',null);return false}
+  if(!$('modal').classList.contains('hide') && $('ppYes')) return true;
+  openModal('<h3>💙 Wie viel hast du an John überwiesen?</h3><div class="sub" style="margin-bottom:12px">Bleibt offen, bis John es in PayPal sieht und bestätigt – dann bekommst du Bescheid.</div>'
+    +'<button class="btn" id="ppYes">'+eur(pp.a)+' überwiesen</button><div class="row" id="ppQ2" style="margin-top:10px"></div>'
+    +'<div class="row" style="margin-top:10px"><input id="ppReal" inputmode="decimal" placeholder="Anderer Betrag €"><button class="btn ghost" id="ppOther">Melden</button></div>'
+    +'<button class="btn red" style="margin-top:12px" id="ppNo">Abgebrochen – nichts gezahlt</button>');
+  const send=async v=>{const a=Number(String(v).replace(',','.')); if(!(a>0)) return toast('Betrag eingeben');
+    store('bk_pp',null); closeModal(); S.st=await call('reportPayment',S.name,S.token,String(a)); renderMe();
+    toast('Gemeldet ✅ John bestätigt, sobald es angekommen ist')};
+  $('ppYes').onclick=()=>send(pp.a);
+  [10,20,30].filter(x=>x!==pp.a).forEach(x=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=x+' €';b.onclick=()=>send(x);$('ppQ2').appendChild(b)});
+  $('ppOther').onclick=()=>send($('ppReal').value);
+  $('ppNo').onclick=()=>{store('bk_pp',null);closeModal();toast('Ok, nichts gemeldet')};
+  return true;
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') setTimeout(checkPayPalReturn,300)});
+
+// ---------- Bierwart: tatsaechlichen Betrag bestaetigen ----------
+const _origRenderAdmin=renderAdmin;
+renderAdmin=function(a){
+  _origRenderAdmin(a);
+  [...$('aPend').children].forEach((d,i)=>{const x=a.pending[i]; if(!x) return; const bs=d.querySelectorAll('button'); if(bs.length<2) return;
+    bs[0].textContent='✔︎ Angekommen';
+    bs[0].onclick=async()=>{const v=prompt('Wie viel ist bei dir wirklich angekommen? (€)',String(x.betrag).replace('.',',')); if(v===null) return;
+      renderAdmin(await call('confirmPayment',S.name,S.token,x.id,true,v)); toast('Bestätigt ✅ '+x.name+' bekommt Bescheid')};
+    bs[1].onclick=async()=>{if(!confirm('Meldung von '+x.name+' ablehnen? Er bekommt Bescheid.')) return;
+      renderAdmin(await call('confirmPayment',S.name,S.token,x.id,false)); toast('Abgelehnt – '+x.name+' bekommt Bescheid')};
+  });
+};
+if(S.token){saveAuth();setTimeout(()=>{if(S.st&&S.st.notices&&S.st.notices.length&&$('modal').classList.contains('hide'))showNotices(S.st.notices);checkPayPalReturn()},4000)}
