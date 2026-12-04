@@ -1,4 +1,4 @@
-const CACHE = 'bk-v5';
+const CACHE = 'bk-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -8,7 +8,15 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request)));
+  const net = fetch(e.request, { cache: 'no-cache' }).then(r => { if (r && r.ok) { const c = r.clone(); caches.open(CACHE).then(x => x.put(e.request, c)); } return r; });
+  e.waitUntil(net.catch(() => null));
+  // Schlechtes Netz: nach 2,5 s die gespeicherte Version zeigen statt ewig Startbild
+  const slow = new Promise(res => setTimeout(res, 2500)).then(() => caches.match(e.request, { ignoreSearch: true }));
+  e.respondWith(new Promise(resolve => {
+    let done = false; const ok = r => { if (!done && r) { done = true; resolve(r); } };
+    net.then(ok).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => ok(r || Response.error())));
+    slow.then(ok);
+  }));
 });
 const REMIND = 'Wie viel hast du heute getrunken? Kurz eintragen – auch wenn es 0 war.';
 async function getAuth() { try { const c = await caches.open('bk-auth'); const r = await c.match('auth'); return r ? await r.json() : null; } catch (e) { return null; } }
