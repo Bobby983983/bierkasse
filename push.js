@@ -55,7 +55,8 @@ async function refresh(){
   const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin; saveAuth();
   $('nAdmin').classList.toggle('hide',!st.admin);
   if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); }
-  if(!checkPayPalReturn() && st.notices && st.notices.length) showNotices(st.notices);
+  if(st.admin && st.adminPending>0 && !S.pendShown){ S.pendShown=1; show('admin'); }
+  if(st.notices && st.notices.length) showNotices(st.notices);
 }
 function showNotices(n){
   openModal('<h3>📬 Neuigkeiten</h3>'+n.map(t=>'<div class="note" style="margin:8px 0">'+esc(t)+'</div>').join('')+'<button class="btn" style="margin-top:6px" onclick="closeModal()">OK</button>');
@@ -74,28 +75,12 @@ function openPayPal(){
 }
 function goPayPal(v){
   const a=Number(String(v).replace(',','.')); if(!(a>0)) return toast('Betrag eingeben');
-  store('bk_pp',JSON.stringify({a:a,t:Date.now()})); closeModal();
-  const url=PAYPAL+'/'+a.toFixed(2)+'EUR'; const w=window.open(url,'_blank'); if(!w) location.href=url;
+  closeModal();
+  call('reportPayment',S.name,S.token,String(a),'paypal').then(st=>{S.st=st;renderMe()}).catch(()=>{});
+  const url=PAYPAL+'/'+a.toFixed(2)+'EUR'; const w=window.open(url,'_blank'); if(!w) setTimeout(()=>location.href=url,1500);
+  toast('John bekommt Bescheid und bestätigt, sobald es da ist ✅');
 }
-function checkPayPalReturn(){
-  let pp=null; try{pp=JSON.parse(get('bk_pp')||'null')}catch(e){}
-  if(!pp||!S.st) return false;
-  if(Date.now()-pp.t>3*86400000){store('bk_pp',null);return false}
-  if(!$('modal').classList.contains('hide') && $('ppYes')) return true;
-  openModal('<h3>💙 Wie viel hast du an John überwiesen?</h3><div class="sub" style="margin-bottom:12px">Bleibt offen, bis John es in PayPal sieht und bestätigt – dann bekommst du Bescheid.</div>'
-    +'<button class="btn" id="ppYes">'+eur(pp.a)+' überwiesen</button><div class="row" id="ppQ2" style="margin-top:10px"></div>'
-    +'<div class="row" style="margin-top:10px"><input id="ppReal" inputmode="decimal" placeholder="Anderer Betrag €"><button class="btn ghost" id="ppOther">Melden</button></div>'
-    +'<button class="btn red" style="margin-top:12px" id="ppNo">Abgebrochen – nichts gezahlt</button>');
-  const send=async v=>{const a=Number(String(v).replace(',','.')); if(!(a>0)) return toast('Betrag eingeben');
-    store('bk_pp',null); closeModal(); S.st=await call('reportPayment',S.name,S.token,String(a)); renderMe();
-    toast('Gemeldet ✅ John bestätigt, sobald es angekommen ist')};
-  $('ppYes').onclick=()=>send(pp.a);
-  [10,20,30].filter(x=>x!==pp.a).forEach(x=>{const b=document.createElement('button');b.className='btn ghost';b.textContent=x+' €';b.onclick=()=>send(x);$('ppQ2').appendChild(b)});
-  $('ppOther').onclick=()=>send($('ppReal').value);
-  $('ppNo').onclick=()=>{store('bk_pp',null);closeModal();toast('Ok, nichts gemeldet')};
-  return true;
-}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible') setTimeout(checkPayPalReturn,300)});
+function checkPayPalReturn(){ store('bk_pp',null); return false; }
 
 // ---------- Bierwart: tatsaechlichen Betrag bestaetigen ----------
 const _origRenderAdmin=renderAdmin;
@@ -117,4 +102,4 @@ renderAdmin=function(a){
     r.append(b1,b2,b3);d.appendChild(r);
   });
 };
-if(S.token){saveAuth();setTimeout(()=>{if(S.st&&S.st.notices&&S.st.notices.length&&$('modal').classList.contains('hide'))showNotices(S.st.notices);checkPayPalReturn()},4000)}
+if(S.token){saveAuth();setTimeout(()=>{if(S.st&&S.st.notices&&S.st.notices.length&&$('modal').classList.contains('hide'))showNotices(S.st.notices)},4000)}
