@@ -103,3 +103,42 @@ renderAdmin=function(a){
   });
 };
 if(S.token){saveAuth();setTimeout(()=>{if(S.st&&S.st.notices&&S.st.notices.length&&$('modal').classList.contains('hide'))showNotices(S.st.notices)},4000)}
+
+// ---------- Pflicht: Erinnerung muss aktiv sein ----------
+(function(){
+  const g=document.createElement('div');g.id='pushGate';g.className='hide';
+  g.style.cssText='position:fixed;inset:0;z-index:20;background:var(--bg,#0d1b2a);overflow:auto;padding:24px 16px';
+  g.innerHTML='<div style="max-width:480px;margin:0 auto"><div style="text-align:center;font-size:52px">🔔🍺</div>'
+    +'<h2 style="text-align:center;margin:8px 0">Einmal Erinnerung aktivieren</h2>'
+    +'<div class="sub" style="text-align:center;margin-bottom:16px">Ohne Erinnerung vergisst jeder das Eintragen – und am Ende fehlen Flaschen. Dauert 10 Sekunden.</div>'
+    +'<div id="gateSlot"></div>'
+    +'<div style="text-align:center;margin-top:22px"><a href="#" id="gateSkip" class="sub" style="text-decoration:underline;opacity:.6">Klappt bei mir nicht – erstmal weiter</a></div></div>';
+  document.body.appendChild(g);
+  $('gateSkip').onclick=e=>{e.preventDefault();plog('Pflicht-Push übersprungen | perm='+(window.Notification?Notification.permission:'-')+' | standalone='+isStandalone());S.gateSkip=1;closeGate()};
+})();
+const _gateHome={};
+function openGate(){
+  ['installNote','pushCard'].forEach(id=>{const el=$(id);if(!_gateHome[id])_gateHome[id]={p:el.parentNode,n:el.nextSibling};$('gateSlot').appendChild(el)});
+  $('pushCard').classList.remove('hide');
+  try{updateInstallNote()}catch(e){}
+  try{_updatePushUINoGate()}catch(e){}
+  $('pushGate').classList.remove('hide');
+}
+function closeGate(){
+  ['installNote','pushCard'].forEach(id=>{const h=_gateHome[id];if(h){h.p.insertBefore($(id),h.n);delete _gateHome[id]}});
+  $('pushGate').classList.add('hide');
+}
+async function pushActive(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return false;
+  if(Notification.permission!=='granted') return false;
+  try{const reg=await getReg();return !!(await withTimeout(reg.pushManager.getSubscription(),5000,''))}catch(e){return true}
+}
+async function checkGate(){
+  if(!S.token||S.gateSkip) return;
+  if(await pushActive()){ if(!$('pushGate').classList.contains('hide')) setTimeout(closeGate,2500); return; }
+  openGate();
+}
+const _refreshNoGate=refresh;
+refresh=async function(){const r=await _refreshNoGate.apply(this,arguments);checkGate();return r};
+const _updatePushUINoGate=updatePushUI;
+updatePushUI=async function(){const r=await _updatePushUINoGate.apply(this,arguments);if(!$('pushGate').classList.contains('hide'))checkGate();return r};
