@@ -1,5 +1,5 @@
-const CACHE = 'bk-v6';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'bk-v7';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './badge-96.png', './tvn-192.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(FILES.map(f => c.add(new Request(f, { cache: 'reload' })).catch(() => null)))));
@@ -32,7 +32,7 @@ self.addEventListener('push', e => {
       }
     } catch (err) {}
     const isReminder = body === REMIND;
-    const opts = { body: body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'bierkasse', renotify: true, data: { date: todayStr() } };
+    const opts = { body: body, icon: 'tvn-192.png', badge: 'badge-96.png', tag: 'bierkasse', renotify: true, data: { date: todayStr() } };
     if (isReminder && a) opts.actions = [{ action: 'n0', title: '0 – nichts getrunken' }, { action: 'n3', title: '3 🍺' }];
     await self.registration.showNotification(title, opts);
   })());
@@ -51,7 +51,7 @@ self.addEventListener('notificationclick', e => {
           if (j.ok) { const d = new Date(date + 'T12:00:00'); msg = '✔︎ ' + n + (n ? ' 🍺' : '') + ' für ' + ['So','Mo','Di','Mi','Do','Fr','Sa'][d.getDay()] + ', ' + d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' eingetragen. Prost!'; }
         }
       } catch (err) {}
-      await self.registration.showNotification('🍺 Bierkasse', { body: msg, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'bierkasse' });
+      await self.registration.showNotification('🍺 Bierkasse', { body: msg, icon: 'tvn-192.png', badge: 'badge-96.png', tag: 'bierkasse' });
     })());
     return;
   }
