@@ -142,3 +142,19 @@ const _refreshNoGate=refresh;
 refresh=async function(){const r=await _refreshNoGate.apply(this,arguments);checkGate();if(!S.openLogged){S.openLogged=1;plog('App geöffnet | homescreen='+(isStandalone()?'ja':'NEIN')+' | push='+(window.Notification?Notification.permission:'-')+' | '+(isIOS?'iPhone':'Android/sonst'))}return r};
 const _updatePushUINoGate=updatePushUI;
 updatePushUI=async function(){const r=await _updatePushUINoGate.apply(this,arguments);if(!$('pushGate').classList.contains('hide'))checkGate();return r};
+
+// ---------- Team: nicht angemeldete Spieler ausgegraut + eingeklappt ----------
+const _loadTeamOrig=loadTeam;
+loadTeam=async function(){
+  await _loadTeamOrig.apply(this,arguments);
+  const r=S.team,L=$('tList');if(!r||!L)return;
+  const rows=[...L.children],inact=[];let nr=0;
+  r.players.forEach((p,i)=>{const d=rows[i];if(!d)return;const num=d.querySelector('.sub');
+    if(p.active){if(num)num.textContent=++nr;}
+    else{inact.push(d);d.style.opacity='.45';if(num)num.textContent='';const s=d.querySelectorAll('.sub')[1];if(s)s.textContent=s.textContent.replace(' · noch nicht angemeldet','');}});
+  if(!inact.length)return;
+  const det=document.createElement('details');det.style.cssText='margin-top:6px;border-top:1px solid var(--line);padding-top:10px';
+  det.innerHTML='<summary style="cursor:pointer;color:var(--mut);font-size:14px;list-style:none">▸ Noch nicht angemeldet ('+inact.length+')</summary>';
+  det.addEventListener('toggle',()=>{det.querySelector('summary').textContent=(det.open?'▾':'▸')+' Noch nicht angemeldet ('+inact.length+')'});
+  inact.forEach(d=>det.appendChild(d));L.appendChild(det);
+};
