@@ -71,6 +71,7 @@ h3{margin:2px 0 10px;font-size:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kv{background:var(--card2);border-radius:12px;padding:12px}
 .kv b{display:block;font-size:20px;margin-top:2px}
+.cal{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.cd{background:var(--card2);border-radius:12px;padding:8px 4px;text-align:center;cursor:pointer;border:2px solid transparent}.cd.ok{border-color:var(--green)}.cd.rot{border-color:var(--red)}.cd.offen{border-color:#ffe08a}.cdd{font-size:12px;color:var(--mut)}.cdi{font-size:22px;line-height:1.3}.cdn{font-size:12px;font-weight:700}
 </style>
 </head>
 <body>
@@ -147,6 +148,14 @@ h3{margin:2px 0 10px;font-size:16px}
 
   <!-- BIERWART -->
   <section id="vAdmin" class="hide">
+    <div class="card">
+      <h3>📋 Tagesinventur</h3>
+      <div class="sub" style="margin-bottom:10px">Nach dem Training eintragen, wie viele Flaschen getrunken wurden. Bis zum nächsten Tag 12 Uhr wird mit den Strichen der Spieler verglichen – passt es nicht, gibt's eine Push.</div>
+      <div class="row"><select id="abDate" style="flex:2"></select><input id="abN" inputmode="numeric" placeholder="Flaschen"></div>
+      <button class="btn" style="margin-top:10px" onclick="saveCount()">Getrunkene Flaschen speichern</button>
+      <div class="cal" id="abCal"></div>
+      <div class="sub" style="margin-top:8px">✅ passt · ⏳ läuft bis 12 Uhr · ❌ passt nicht · – keine Zahl. Zahlen: eingetragen / getrunken. Tag antippen = Details.</div>
+    </div>
     <div class="card hero">
       <h3>💰 Kasse</h3>
       <div class="big" id="aStand">0 €</div>
@@ -356,10 +365,29 @@ function openPlayer(p){
   $('pReset').onclick=async()=>{if(!confirm('Code von '+p.name+' zurücksetzen?'))return;closeModal();await call('resetPin',S.name,S.token,p.name);toast('Code zurückgesetzt')};
 }
 
+// ---------- Tagesinventur ----------
+async function loadAbgleich(){try{renderAbgleich(await call('abgleich',S.name,S.token))}catch(e){}}
+function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.innerHTML='';
+  r.tage.slice(0,8).forEach(t=>{const o=document.createElement('option');o.value=t.date;o.textContent=dayLbl(t.date,true)+(t.getrunken!=null?' · '+t.getrunken+' Fl.':'');sel.appendChild(o)});
+  if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;
+  const IC={ok:'✅',rot:'❌',offen:'⏳',keine:'–'},C=$('abCal');C.innerHTML='';
+  r.tage.slice(0,16).reverse().forEach(t=>{const d=document.createElement('div');d.className='cd '+t.status;
+    d.innerHTML='<div class="cdd">'+dayLbl(t.date)+'</div><div class="cdi">'+IC[t.status]+'</div><div class="cdn">'+(t.getrunken==null?(t.eingetragen+' / ?'):(t.eingetragen+' / '+t.getrunken))+'</div>';
+    d.onclick=()=>openAb(t);C.appendChild(d)});}
+function abTxt(t){if(t.status==='keine')return 'Noch keine Zahl vom Bierwart.';if(t.status==='ok')return 'Passt ✅';
+  const d=t.diff===0?'':t.diff<0?(-t.diff)+' Flasche(n) offen – nicht alle haben eingetragen.':t.diff+' Flasche(n) zu viel eingetragen.';
+  return t.status==='offen'?'⏳ Läuft noch bis '+dayLbl(t.frist)+' 12 Uhr. Stand: '+d:'❌ '+d}
+function openAb(t){openModal('<h3>'+dayLbl(t.date,true)+'</h3><div class="grid2"><div class="kv"><span class="sub">Getrunken (Bierwart)</span><b>'+(t.getrunken==null?'–':t.getrunken)+'</b></div><div class="kv"><span class="sub">Eingetragen</span><b>'+t.eingetragen+'</b></div></div><div class="sub" style="margin-top:12px">'+esc(abTxt(t))+(t.von?' · Zahl von '+esc(t.von):'')+'</div>'+(t.fehlt.length&&t.status!=='ok'?'<div class="sub" style="margin-top:8px">Nichts eingetragen: <b style="color:var(--txt)">'+t.fehlt.map(esc).join(', ')+'</b></div>':'')+'<div class="row" style="margin-top:14px"><input id="abN2" inputmode="numeric" placeholder="Getrunkene Flaschen" value="'+(t.getrunken==null?'':t.getrunken)+'"><button class="btn" id="abSave2">Speichern</button></div><button class="btn ghost" style="margin-top:10px" onclick="closeModal()">Schließen</button>');
+  $('abSave2').onclick=()=>{const n=parseInt($('abN2').value,10);if(!(n>=0))return toast('Anzahl angeben');closeModal();saveCount(t.date,n)}}
+async function saveCount(date,n){date=date||$('abDate').value;if(n==null)n=parseInt($('abN').value,10);if(!date||!(n>=0))return toast('Tag und Anzahl angeben');
+  const r=await call('setCount',S.name,S.token,date,n);renderAbgleich(r);$('abN').value='';const t=r.tage.find(x=>x.date===date);
+  toast(t&&t.status==='ok'?'Gespeichert – passt schon ✅':'Gespeichert – Abgleich bis morgen 12 Uhr')}
+
 // ---------- Bierwart ----------
 async function loadAdmin(){
   const [a,t]=await Promise.all([call('admin',S.name,S.token),call('team',S.name,S.token)]);
   renderAdmin(a); S.team=t;
+  loadAbgleich();
   const sel=$('aPayWho');sel.innerHTML='<option value="">Spieler wählen …</option>';
   t.players.forEach(p=>{const o=document.createElement('option');o.value=p.name;o.textContent=p.name+' ('+sgn(p.konto)+')';sel.appendChild(o)});
 }
