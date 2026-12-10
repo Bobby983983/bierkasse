@@ -152,6 +152,7 @@ h3{margin:2px 0 10px;font-size:16px}
       <h3>📋 Tagesinventur</h3>
       <div class="sub" style="margin-bottom:10px">Nach dem Training eintragen, wie viele Flaschen getrunken wurden. Bis zum nächsten Tag 12 Uhr wird mit den Strichen der Spieler verglichen – passt es nicht, gibt's eine Push.</div>
       <div class="row"><select id="abDate" style="flex:2" onchange="abSel()"></select><input id="abN" inputmode="numeric" placeholder="Flaschen"></div>
+      <label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="abFb" style="width:22px;height:22px;margin:0"> 🎂 Geburtstagskiste / Freibier (nur Kühlschrank-Flaschen zählen)</label>
       <div class="sub hide" id="abInfo" style="margin-top:8px"></div>
       <button class="btn" id="abBtn" style="margin-top:10px" onclick="saveCount()">Getrunkene Flaschen speichern</button>
       <div class="cal" id="abCal"></div>
@@ -282,7 +283,7 @@ async function enter(){
 async function refresh(){
   const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin;
   $('nAdmin').classList.toggle('hide',!st.admin);
-  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); abPrompt(); }
+  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); if(!fbNext()) abPrompt(); }
 }
 function showAsk(){
   ['vMe','vTeam','vAdmin','nav'].forEach(v=>$(v).classList.add('hide'));
@@ -290,14 +291,14 @@ function showAsk(){
   const o=S.st.open; S.askTotal=S.askTotal&&S.askTotal>=o.length?S.askTotal:o.length;
   const d=o[0];
   $('askDay').textContent=(d===S.st.today?'Heute, ':'')+dayLbl(d,true);
-  $('askCount').textContent=o.length>1?('Noch '+o.length+' Tage offen'):'Letzte Abfrage';
+  $('askCount').textContent=(o.length>1?('Noch '+o.length+' Tage offen'):'Letzte Abfrage')+((S.st.fbDays||[]).includes(d)?' · 🎂 Freibier: nur Flaschen aus dem Kühlschrank eintragen':'');
   $('askBar').style.width=Math.round(100*(S.askTotal-o.length)/S.askTotal)+'%';
   const box=$('askNums');box.innerHTML='';
   [0,1,2,3,4,5].forEach(n=>{const b=document.createElement('button');b.className='btn'+(n===0?' ghost':'');b.textContent=n;b.onclick=()=>answer(d,n);box.appendChild(b)});
 }
 function askMore(){const n=parseInt(prompt('Wie viele Getränke?'),10);if(n>=0)answer(S.st.open[0],n)}
 async function answer(d,n){vibe();const st=await call('setDay',S.name,S.token,d,n);S.st=st;toast(n?('+'+n+' für '+dayLbl(d)+' 🍺'):('0 für '+dayLbl(d)+' ✔︎'));
-  if(st.open.length) showAsk(); else { S.askTotal=0; $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show('me'); abPrompt(); }}
+  if(st.open.length) showAsk(); else { S.askTotal=0; $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show('me'); if(!fbNext()) abPrompt(); }}
 
 function show(v){
   S.view=v;
@@ -366,6 +367,13 @@ function openPlayer(p){
   $('pReset').onclick=async()=>{if(!confirm('Code von '+p.name+' zurücksetzen?'))return;closeModal();await call('resetPin',S.name,S.token,p.name);toast('Code zurückgesetzt')};
 }
 
+// ---------- Freibier-Rückfrage (Spieler) ----------
+function fbNext(){const q=(S.st&&S.st.fbAsk||[])[0];if(!q)return false;
+  openModal('<h3>🎂 '+dayLbl(q.date,true)+'</h3><div class="sub" style="margin-bottom:12px">An dem Tag gab es eine Geburtstagskiste. Du hast <b style="color:var(--txt)">'+q.n+' Getränk'+(q.n>1?'e':'')+'</b> eingetragen. Waren die …</div><button class="btn" id="fbF">🎂 Freibier – nicht berechnen</button><button class="btn ghost" style="margin-top:10px" id="fbK">🍺 Aus dem Kühlschrank – berechnen</button><div class="sub" style="margin:14px 2px 6px">… oder an einem anderen Tag getrunken:</div><div class="row"><input type="date" id="fbD" max="'+S.st.today+'"><button class="btn ghost" id="fbT">Verschieben</button></div>');
+  const go=async(typ,neu)=>{closeModal();try{S.st=await call('fbAnswer',S.name,S.token,q.date,typ,neu||'');toast('Danke 👍')}catch(e){return}if(!fbNext()){renderMe();abPrompt()}};
+  $('fbF').onclick=()=>go('frei');$('fbK').onclick=()=>go('kuehl');$('fbT').onclick=()=>{const v=$('fbD').value;if(!v)return toast('Tag wählen');go('tag',v)};
+  return true}
+
 // ---------- Tagesinventur ----------
 async function loadAbgleich(){try{renderAbgleich(await call('abgleich',S.name,S.token))}catch(e){}}
 function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.innerHTML='';
@@ -373,20 +381,25 @@ function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.inner
   if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;abSel();
   const IC={ok:'✅',rot:'❌',offen:'⏳',keine:'–'},C=$('abCal');C.innerHTML='';
   r.tage.slice(0,16).reverse().forEach(t=>{const d=document.createElement('div');d.className='cd '+t.status;
-    d.innerHTML='<div class="cdd">'+dayLbl(t.date)+'</div><div class="cdi">'+IC[t.status]+'</div><div class="cdn">'+(t.getrunken==null?(t.eingetragen+' / ?'):(t.eingetragen+' / '+t.getrunken))+'</div>';
+    d.innerHTML='<div class="cdd">'+dayLbl(t.date)+(t.fb?' 🎂':'')+'</div><div class="cdi">'+IC[t.status]+'</div><div class="cdn">'+(t.getrunken==null?(t.eingetragen+' / ?'):(t.eingetragen+' / '+t.getrunken))+'</div>';
     d.onclick=()=>openAb(t);C.appendChild(d)});}
 function abTxt(t){if(t.status==='keine')return 'Noch keine Zahl vom Bierwart.';if(t.status==='ok')return 'Passt ✅';
   const d=t.diff===0?'':t.diff<0?(-t.diff)+' Flasche(n) offen – nicht alle haben eingetragen.':t.diff+' Flasche(n) zu viel eingetragen.';
+  if(t.status==='offen'&&t.fbOffen&&t.fbOffen.length)return '⏳ Freibier-Rückfrage läuft – '+t.fbOffen.length+' Spieler müssen noch antworten.';
   return t.status==='offen'?'⏳ Läuft noch bis '+dayLbl(t.frist)+' 12 Uhr. Stand: '+d:'❌ '+d}
-function openAb(t){openModal('<h3>'+dayLbl(t.date,true)+'</h3><div class="grid2"><div class="kv"><span class="sub">Getrunken (Bierwart)</span><b>'+(t.getrunken==null?'–':t.getrunken)+'</b></div><div class="kv"><span class="sub">Eingetragen</span><b>'+t.eingetragen+'</b></div></div><div class="sub" style="margin-top:12px">'+esc(abTxt(t))+(t.von?' · Zahl von '+esc(t.von)+(t.zeit?' ('+esc(t.zeit)+')':''):'')+'</div>'+(t.historie.length?'<div class="sub" style="margin-top:8px">Verlauf: '+t.historie.map(h=>h.n+' Fl. von '+esc(h.von)+' ('+esc(h.zeit)+') → '+esc(h.korr)).join('<br>')+'</div>':'')+(t.fehlt.length&&t.status!=='ok'?'<div class="sub" style="margin-top:8px">Nichts eingetragen: <b style="color:var(--txt)">'+t.fehlt.map(esc).join(', ')+'</b></div>':'')+'<div class="row" style="margin-top:14px"><input id="abN2" inputmode="numeric" placeholder="Getrunkene Flaschen" value="'+(t.getrunken==null?'':t.getrunken)+'"><button class="btn" id="abSave2">'+(t.getrunken==null?'Speichern':'Korrigieren')+'</button></div><button class="btn ghost" style="margin-top:10px" onclick="closeModal()">Schließen</button>');
+function openAb(t){openModal('<h3>'+dayLbl(t.date,true)+'</h3><div class="grid2"><div class="kv"><span class="sub">Getrunken (Bierwart)</span><b>'+(t.getrunken==null?'–':t.getrunken)+'</b></div><div class="kv"><span class="sub">Eingetragen</span><b>'+t.eingetragen+'</b></div></div><div class="sub" style="margin-top:12px">'+esc(abTxt(t))+(t.von?' · Zahl von '+esc(t.von)+(t.zeit?' ('+esc(t.zeit)+')':''):'')+'</div>'+(t.historie.length?'<div class="sub" style="margin-top:8px">Verlauf: '+t.historie.map(h=>h.n+' Fl. von '+esc(h.von)+' ('+esc(h.zeit)+') → '+esc(h.korr)).join('<br>')+'</div>':'')+(t.fb?'<div class="sub" style="margin-top:8px">🎂 Freibier-Tag'+(t.fbOffen.length?' – Rückfrage offen bei: <b style="color:var(--txt)">'+t.fbOffen.map(esc).join(', ')+'</b>':' – alle haben geantwortet')+'</div>':'')+(t.fehlt.length&&t.status!=='ok'?'<div class="sub" style="margin-top:8px">Nichts eingetragen: <b style="color:var(--txt)">'+t.fehlt.map(esc).join(', ')+'</b></div>':'')+'<div class="row" style="margin-top:14px"><input id="abN2" inputmode="numeric" placeholder="Getrunkene Flaschen" value="'+(t.getrunken==null?'':t.getrunken)+'"><button class="btn" id="abSave2">'+(t.getrunken==null?'Speichern':'Korrigieren')+'</button></div>'+(t.getrunken!=null?'<button class="btn ghost" style="margin-top:10px" id="abFb2">'+(t.fb?'🎂 Freibier entfernen':'🎂 Als Freibier-Tag markieren')+'</button>':'')+'<button class="btn ghost" style="margin-top:10px" onclick="closeModal()">Schließen</button>');
+  if($('abFb2'))$('abFb2').onclick=()=>{closeModal();setFb(t.date,!t.fb)};
   $('abSave2').onclick=()=>{const n=parseInt($('abN2').value,10);if(!(n>=0))return toast('Anzahl angeben');closeModal();saveCount(t.date,n)}}
-async function saveCount(date,n){date=date||$('abDate').value;if(n==null)n=parseInt($('abN').value,10);if(!date||!(n>=0))return toast('Tag und Anzahl angeben');
-  const t0=S.ab&&S.ab.tage.find(x=>x.date===date);let korr=false;
-  if(t0&&t0.getrunken!=null){if(t0.getrunken===n)return toast('Steht schon so drin ✔︎');
+async function saveCount(date,n,fb){const fromCard=!date;date=date||$('abDate').value;if(n==null)n=parseInt($('abN').value,10);if(fromCard)fb=$('abFb').checked;
+  const t0=S.ab&&S.ab.tage.find(x=>x.date===date);
+  if(fromCard&&t0&&t0.getrunken!=null&&isNaN(n)&&fb!==!!t0.fb)return setFb(date,fb);
+  if(!date||!(n>=0))return toast('Tag und Anzahl angeben');let korr=false;
+  if(t0&&t0.getrunken!=null){if(t0.getrunken===n){if(fb!=null&&fb!==!!t0.fb)return setFb(date,fb);return toast('Steht schon so drin ✔︎')}
     if(!confirm('Schon eingetragen von '+t0.von+': '+t0.getrunken+' Flaschen.\nAuf '+n+' korrigieren? Der alte Stand bleibt sichtbar.'))return;korr=true}
-  const r=await call('setCount',S.name,S.token,date,n,korr);renderAbgleich(r);$('abN').value='';const t=r.tage.find(x=>x.date===date);
+  const r=await call('setCount',S.name,S.token,date,n,korr,fb==null?null:fb);renderAbgleich(r);$('abN').value='';const t=r.tage.find(x=>x.date===date);
   toast(korr?'Korrigiert ✏️':t&&t.status==='ok'?'Gespeichert – passt schon ✅':'Gespeichert – Abgleich bis morgen 12 Uhr')}
-function abSel(){const t=S.ab&&S.ab.tage.find(x=>x.date===$('abDate').value),i=$('abInfo');
+async function setFb(date,on){const r=await call('setFb',S.name,S.token,date,on);renderAbgleich(r);toast(on?'🎂 Freibier markiert – Spieler werden gefragt':'Freibier entfernt')}
+function abSel(){const t=S.ab&&S.ab.tage.find(x=>x.date===$('abDate').value),i=$('abInfo');$('abFb').checked=!!(t&&t.fb);
   if(t&&t.getrunken!=null){i.innerHTML='✔︎ <b>'+t.getrunken+' Flaschen</b> – eingetragen von '+esc(t.von)+(t.zeit?' ('+esc(t.zeit)+')':'')+(t.historie.length?' · korrigiert':'');i.classList.remove('hide');$('abN').placeholder='Korrektur';$('abBtn').textContent='Korrigieren'}
   else{i.classList.add('hide');$('abN').placeholder='Flaschen';$('abBtn').textContent='Getrunkene Flaschen speichern'}}
 async function abPrompt(){if(!S.admin||S.abAsked)return;S.abAsked=1;let r;try{r=await call('abgleich',S.name,S.token)}catch(e){return}S.ab=r;
