@@ -237,6 +237,9 @@ async function call(fn,...args){
   }catch(e){ toast('⚠️ '+(e.message||'Keine Verbindung')); throw e; }
   finally{ loading(false); }
 }
+async function callQ(fn,...args){const r=await fetch(API,{method:'POST',body:JSON.stringify({fn,args}),redirect:'follow'});const j=await r.json();if(!j.ok){if(/neu anmelden/.test(j.error))logout();throw new Error(j.error)}return j.data}
+function cget(k){try{const o=JSON.parse(get('bkc_'+k)||'null');return o&&o.u===S.name?o.d:null}catch(e){return null}}
+function cput(k,d){store('bkc_'+k,JSON.stringify({u:S.name,d:d}))}
 function vibe(){ if(navigator.vibrate) navigator.vibrate(25); }
 
 // ---------- Login ----------
@@ -272,7 +275,7 @@ async function register(){const v=$('newName').value.trim();if(!v)return;
   S.names=await call('register',v);fillNames();
   const hit=S.names.find(n=>n.name.toLowerCase()===v.toLowerCase());if(hit)$('selName').value=hit.name;
   $('newName').value='';pinReset();toast('Hinzugefügt – jetzt Code festlegen');}
-function logout(){store('bk_name',null);store('bk_token',null);S.name=S.token=null;S.admin=false;
+function logout(){['state','team','admin','ab'].forEach(k=>store('bkc_'+k,null));store('bk_name',null);store('bk_token',null);S.name=S.token=null;S.admin=false;
   ['vMe','vTeam','vAdmin','vAsk','nav','logoutBtn'].forEach(v=>$(v).classList.add('hide'));loadNames();}
 
 // ---------- App ----------
@@ -281,9 +284,12 @@ async function enter(){
   await refresh();
 }
 async function refresh(){
-  const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin;
+  const c=cget('state'),quick=!!(c&&c.open&&!c.open.length);
+  if(quick){S.st=c;S.admin=c.admin;$('nAdmin').classList.toggle('hide',!c.admin);$('vAsk').classList.add('hide');$('nav').classList.remove('hide');show(S.view);}
+  let st;try{st=await (quick?callQ:call)('state',S.name,S.token)}catch(e){if(quick)return;throw e}
+  S.st=st; S.admin=st.admin; cput('state',st);
   $('nAdmin').classList.toggle('hide',!st.admin);
-  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); if(!fbNext()) abPrompt(); }
+  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); if(quick){ if(S.view==='me') renderMe(); } else show(S.view); if(!fbNext()) abPrompt(); }
 }
 function showAsk(){
   ['vMe','vTeam','vAdmin','nav'].forEach(v=>$(v).classList.add('hide'));
@@ -352,7 +358,9 @@ async function sendReport(){const a=$('rAmt').value;if(!a)return;closeModal();S.
 
 // ---------- Team ----------
 async function loadTeam(){
-  const r=await call('team',S.name,S.token);S.team=r;
+  const c=cget('team');if(c)renderTeam(c);
+  const r=await (c?callQ:call)('team',S.name,S.token);cput('team',r);renderTeam(r)}
+function renderTeam(r){S.team=r;
   $('tDrinks').textContent=r.total.drinks;$('tOpen').textContent=eur(r.total.open);
   $('adminHint').textContent=S.admin?'Als Bierwart: Spieler antippen = Einzahlung buchen / Code zurücksetzen.':'';
   const L=$('tList');L.innerHTML='';
@@ -375,8 +383,8 @@ function fbNext(){const q=(S.st&&S.st.fbAsk||[])[0];if(!q)return false;
   return true}
 
 // ---------- Tagesinventur ----------
-async function loadAbgleich(){try{renderAbgleich(await call('abgleich',S.name,S.token))}catch(e){}}
-function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.innerHTML='';
+async function loadAbgleich(q){try{renderAbgleich(await (q?callQ:call)('abgleich',S.name,S.token))}catch(e){}}
+function renderAbgleich(r){S.ab=r;cput('ab',r);const sel=$('abDate'),keep=sel.value;sel.innerHTML='';
   r.tage.slice(0,8).forEach(t=>{const o=document.createElement('option');o.value=t.date;o.textContent=dayLbl(t.date,true)+(t.getrunken!=null?' · '+t.getrunken+' Fl.':'');sel.appendChild(o)});
   if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;abSel();
   const IC={ok:'✅',rot:'❌',offen:'⏳',keine:'–'},C=$('abCal');C.innerHTML='';
@@ -411,11 +419,18 @@ async function abPrompt(){if(!S.admin||S.abAsked)return;S.abAsked=1;let r;try{r=
 
 // ---------- Bierwart ----------
 async function loadAdmin(){
-  const [a,t]=await Promise.all([call('admin',S.name,S.token),call('team',S.name,S.token)]);
+  const ca=cget('admin'),ct=cget('team'),cab=cget('ab');
+  if(ca&&ct)fillAdmin(ca,ct); if(cab)renderAbgleich(cab);
+  loadAbgleich(!!cab);
+  const q=ca&&ct?callQ:call;
+  const [a,t]=await Promise.all([q('admin',S.name,S.token),q('team',S.name,S.token)]);
+  cput('admin',a);cput('team',t);fillAdmin(a,t);
+}
+function fillAdmin(a,t){
   renderAdmin(a); S.team=t;
-  loadAbgleich();
-  const sel=$('aPayWho');sel.innerHTML='<option value="">Spieler wählen …</option>';
+  const sel=$('aPayWho'),keep=sel.value;sel.innerHTML='<option value="">Spieler wählen …</option>';
   t.players.forEach(p=>{const o=document.createElement('option');o.value=p.name;o.textContent=p.name+' ('+sgn(p.konto)+')';sel.appendChild(o)});
+  if(keep)sel.value=keep;
 }
 function renderAdmin(a){
   const k=a.kasse;$('aStand').textContent=eur(k.stand);$('aStand').className='big '+(k.stand<0?'neg':'pos');
