@@ -1,4 +1,4 @@
-const CACHE = 'bk-v9';
+const CACHE = 'bk-v10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './badge-96.png', './tvn-192.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();

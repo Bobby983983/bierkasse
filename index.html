@@ -151,8 +151,9 @@ h3{margin:2px 0 10px;font-size:16px}
     <div class="card">
       <h3>📋 Tagesinventur</h3>
       <div class="sub" style="margin-bottom:10px">Nach dem Training eintragen, wie viele Flaschen getrunken wurden. Bis zum nächsten Tag 12 Uhr wird mit den Strichen der Spieler verglichen – passt es nicht, gibt's eine Push.</div>
-      <div class="row"><select id="abDate" style="flex:2"></select><input id="abN" inputmode="numeric" placeholder="Flaschen"></div>
-      <button class="btn" style="margin-top:10px" onclick="saveCount()">Getrunkene Flaschen speichern</button>
+      <div class="row"><select id="abDate" style="flex:2" onchange="abSel()"></select><input id="abN" inputmode="numeric" placeholder="Flaschen"></div>
+      <div class="sub hide" id="abInfo" style="margin-top:8px"></div>
+      <button class="btn" id="abBtn" style="margin-top:10px" onclick="saveCount()">Getrunkene Flaschen speichern</button>
       <div class="cal" id="abCal"></div>
       <div class="sub" style="margin-top:8px">✅ passt · ⏳ läuft bis 12 Uhr · ❌ passt nicht · – keine Zahl. Zahlen: eingetragen / getrunken. Tag antippen = Details.</div>
     </div>
@@ -281,7 +282,7 @@ async function enter(){
 async function refresh(){
   const st=await call('state',S.name,S.token); S.st=st; S.admin=st.admin;
   $('nAdmin').classList.toggle('hide',!st.admin);
-  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); }
+  if(st.open.length){ showAsk(); } else { $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show(S.view); abPrompt(); }
 }
 function showAsk(){
   ['vMe','vTeam','vAdmin','nav'].forEach(v=>$(v).classList.add('hide'));
@@ -296,7 +297,7 @@ function showAsk(){
 }
 function askMore(){const n=parseInt(prompt('Wie viele Getränke?'),10);if(n>=0)answer(S.st.open[0],n)}
 async function answer(d,n){vibe();const st=await call('setDay',S.name,S.token,d,n);S.st=st;toast(n?('+'+n+' für '+dayLbl(d)+' 🍺'):('0 für '+dayLbl(d)+' ✔︎'));
-  if(st.open.length) showAsk(); else { S.askTotal=0; $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show('me'); }}
+  if(st.open.length) showAsk(); else { S.askTotal=0; $('vAsk').classList.add('hide'); $('nav').classList.remove('hide'); show('me'); abPrompt(); }}
 
 function show(v){
   S.view=v;
@@ -369,7 +370,7 @@ function openPlayer(p){
 async function loadAbgleich(){try{renderAbgleich(await call('abgleich',S.name,S.token))}catch(e){}}
 function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.innerHTML='';
   r.tage.slice(0,8).forEach(t=>{const o=document.createElement('option');o.value=t.date;o.textContent=dayLbl(t.date,true)+(t.getrunken!=null?' · '+t.getrunken+' Fl.':'');sel.appendChild(o)});
-  if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;
+  if(keep&&[...sel.options].some(o=>o.value===keep))sel.value=keep;abSel();
   const IC={ok:'✅',rot:'❌',offen:'⏳',keine:'–'},C=$('abCal');C.innerHTML='';
   r.tage.slice(0,16).reverse().forEach(t=>{const d=document.createElement('div');d.className='cd '+t.status;
     d.innerHTML='<div class="cdd">'+dayLbl(t.date)+'</div><div class="cdi">'+IC[t.status]+'</div><div class="cdn">'+(t.getrunken==null?(t.eingetragen+' / ?'):(t.eingetragen+' / '+t.getrunken))+'</div>';
@@ -377,11 +378,23 @@ function renderAbgleich(r){S.ab=r;const sel=$('abDate'),keep=sel.value;sel.inner
 function abTxt(t){if(t.status==='keine')return 'Noch keine Zahl vom Bierwart.';if(t.status==='ok')return 'Passt ✅';
   const d=t.diff===0?'':t.diff<0?(-t.diff)+' Flasche(n) offen – nicht alle haben eingetragen.':t.diff+' Flasche(n) zu viel eingetragen.';
   return t.status==='offen'?'⏳ Läuft noch bis '+dayLbl(t.frist)+' 12 Uhr. Stand: '+d:'❌ '+d}
-function openAb(t){openModal('<h3>'+dayLbl(t.date,true)+'</h3><div class="grid2"><div class="kv"><span class="sub">Getrunken (Bierwart)</span><b>'+(t.getrunken==null?'–':t.getrunken)+'</b></div><div class="kv"><span class="sub">Eingetragen</span><b>'+t.eingetragen+'</b></div></div><div class="sub" style="margin-top:12px">'+esc(abTxt(t))+(t.von?' · Zahl von '+esc(t.von):'')+'</div>'+(t.fehlt.length&&t.status!=='ok'?'<div class="sub" style="margin-top:8px">Nichts eingetragen: <b style="color:var(--txt)">'+t.fehlt.map(esc).join(', ')+'</b></div>':'')+'<div class="row" style="margin-top:14px"><input id="abN2" inputmode="numeric" placeholder="Getrunkene Flaschen" value="'+(t.getrunken==null?'':t.getrunken)+'"><button class="btn" id="abSave2">Speichern</button></div><button class="btn ghost" style="margin-top:10px" onclick="closeModal()">Schließen</button>');
+function openAb(t){openModal('<h3>'+dayLbl(t.date,true)+'</h3><div class="grid2"><div class="kv"><span class="sub">Getrunken (Bierwart)</span><b>'+(t.getrunken==null?'–':t.getrunken)+'</b></div><div class="kv"><span class="sub">Eingetragen</span><b>'+t.eingetragen+'</b></div></div><div class="sub" style="margin-top:12px">'+esc(abTxt(t))+(t.von?' · Zahl von '+esc(t.von)+(t.zeit?' ('+esc(t.zeit)+')':''):'')+'</div>'+(t.historie.length?'<div class="sub" style="margin-top:8px">Verlauf: '+t.historie.map(h=>h.n+' Fl. von '+esc(h.von)+' ('+esc(h.zeit)+') → '+esc(h.korr)).join('<br>')+'</div>':'')+(t.fehlt.length&&t.status!=='ok'?'<div class="sub" style="margin-top:8px">Nichts eingetragen: <b style="color:var(--txt)">'+t.fehlt.map(esc).join(', ')+'</b></div>':'')+'<div class="row" style="margin-top:14px"><input id="abN2" inputmode="numeric" placeholder="Getrunkene Flaschen" value="'+(t.getrunken==null?'':t.getrunken)+'"><button class="btn" id="abSave2">'+(t.getrunken==null?'Speichern':'Korrigieren')+'</button></div><button class="btn ghost" style="margin-top:10px" onclick="closeModal()">Schließen</button>');
   $('abSave2').onclick=()=>{const n=parseInt($('abN2').value,10);if(!(n>=0))return toast('Anzahl angeben');closeModal();saveCount(t.date,n)}}
 async function saveCount(date,n){date=date||$('abDate').value;if(n==null)n=parseInt($('abN').value,10);if(!date||!(n>=0))return toast('Tag und Anzahl angeben');
-  const r=await call('setCount',S.name,S.token,date,n);renderAbgleich(r);$('abN').value='';const t=r.tage.find(x=>x.date===date);
-  toast(t&&t.status==='ok'?'Gespeichert – passt schon ✅':'Gespeichert – Abgleich bis morgen 12 Uhr')}
+  const t0=S.ab&&S.ab.tage.find(x=>x.date===date);let korr=false;
+  if(t0&&t0.getrunken!=null){if(t0.getrunken===n)return toast('Steht schon so drin ✔︎');
+    if(!confirm('Schon eingetragen von '+t0.von+': '+t0.getrunken+' Flaschen.\nAuf '+n+' korrigieren? Der alte Stand bleibt sichtbar.'))return;korr=true}
+  const r=await call('setCount',S.name,S.token,date,n,korr);renderAbgleich(r);$('abN').value='';const t=r.tage.find(x=>x.date===date);
+  toast(korr?'Korrigiert ✏️':t&&t.status==='ok'?'Gespeichert – passt schon ✅':'Gespeichert – Abgleich bis morgen 12 Uhr')}
+function abSel(){const t=S.ab&&S.ab.tage.find(x=>x.date===$('abDate').value),i=$('abInfo');
+  if(t&&t.getrunken!=null){i.innerHTML='✔︎ <b>'+t.getrunken+' Flaschen</b> – eingetragen von '+esc(t.von)+(t.zeit?' ('+esc(t.zeit)+')':'')+(t.historie.length?' · korrigiert':'');i.classList.remove('hide');$('abN').placeholder='Korrektur';$('abBtn').textContent='Korrigieren'}
+  else{i.classList.add('hide');$('abN').placeholder='Flaschen';$('abBtn').textContent='Getrunkene Flaschen speichern'}}
+async function abPrompt(){if(!S.admin||S.abAsked)return;S.abAsked=1;let r;try{r=await call('abgleich',S.name,S.token)}catch(e){return}S.ab=r;
+  const h=new Date().getHours(),y=new Date(Date.now()-864e5).toISOString().slice(0,10);
+  const t=r.tage.find(x=>x.getrunken==null&&(x.date<r.today?x.date>=y:h>=21));if(!t)return;
+  openModal('<h3>📋 Tagesinventur</h3><div class="sub" style="margin-bottom:12px">'+dayLbl(t.date,true)+': Wie viele Flaschen wurden <b>insgesamt</b> getrunken?<br>Wer von euch Bierwarten zuerst einträgt, für die anderen ist es dann erledigt.</div><input id="abP" inputmode="numeric" placeholder="Gesamt Flaschen"><div class="row" style="margin-top:12px"><button class="btn ghost" onclick="closeModal()">Später</button><button class="btn" id="abPSave">Speichern</button></div>');
+  $('abPSave').onclick=async()=>{const n=parseInt($('abP').value,10);if(!(n>=0))return toast('Anzahl angeben');closeModal();
+    try{const r2=await call('setCount',S.name,S.token,t.date,n,false);S.ab=r2;toast('Gespeichert – danke 🍺')}catch(e){}}}
 
 // ---------- Bierwart ----------
 async function loadAdmin(){
